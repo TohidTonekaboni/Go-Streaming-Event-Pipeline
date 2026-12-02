@@ -1,0 +1,105 @@
+
+services:
+  kafka-1:
+    image: apache/kafka:3.9.2
+    restart: unless-stopped
+
+    environment:
+      CLUSTER_ID: ${KAFKA_KRAFT_CLUSTER_ID}
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:9092,EXTERNAL://localhost:9094
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093
+
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "2"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+
+    volumes:
+      - kafka_1_data:/var/lib/kafka/data
+
+    ports:
+      - "9094:9094"
+
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+    networks:
+      - streaming-event-pipeline
+
+  kafka-2:
+    image: apache/kafka:3.9.2
+    restart: unless-stopped
+
+    environment:
+      CLUSTER_ID: ${KAFKA_KRAFT_CLUSTER_ID}
+      KAFKA_NODE_ID: "2"
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:9092,EXTERNAL://localhost:9095
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093
+
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "2"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "2"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+
+    volumes:
+      - kafka_2_data:/var/lib/kafka/data
+
+    ports:
+      - "9095:9094"
+
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+    networks:
+      - streaming-event-pipeline
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: streaming pipeline
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+    networks:
+      - streaming-event-pipeline
+
+networks:
+  streaming-event-pipeline:
+    driver: bridge
+
+volumes:
+  kafka_1_data:
+  kafka_2_data:
