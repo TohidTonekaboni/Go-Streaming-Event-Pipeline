@@ -1,0 +1,1 @@
+ python data_generation.py --rate 20000 --workers 4 --duration 1800
